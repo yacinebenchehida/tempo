@@ -35,8 +35,16 @@ export interface Task {
   order: number;
   createdAt: number;
   completedAt: number | null;
+  workBlocks?: WorkBlock[]; // days planned to work on it, any days, weekends included
   plannedWeek?: string | null; // Monday (YYYY-MM-DD) of the week it first went into "This week"
   sample?: boolean;
+}
+
+/** A planned work session: a day, optionally with a time range ("HH:MM"). */
+export interface WorkBlock {
+  day: string; // YYYY-MM-DD
+  from: string | null;
+  to: string | null;
 }
 
 export interface TimeEntry {

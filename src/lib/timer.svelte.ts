@@ -211,13 +211,37 @@ function checkDue(now: number) {
   const dueTomorrow = open.filter((t) => t.due === tomorrow);
   const overdue = open.filter((t) => t.due! < today);
   const dueToday = open.filter((t) => t.due === today);
+  const plannedToday = db.tasks.filter((t) => t.column !== 'done' && (t.workBlocks ?? []).some((b) => b.day === today));
   const parts: string[] = [];
+  if (plannedToday.length) parts.push(tp(plannedToday.length, '{n} task planned today', '{n} tasks planned today'));
   if (dueToday.length) parts.push(tp(dueToday.length, '{n} task due today', '{n} tasks due today'));
   if (dueTomorrow.length) parts.push(tp(dueTomorrow.length, '{n} task due tomorrow', '{n} tasks due tomorrow'));
   if (overdue.length) parts.push(tp(overdue.length, '{n} overdue task', '{n} overdue tasks'));
   if (!parts.length) return;
-  const first = (dueToday[0] ?? dueTomorrow[0] ?? overdue[0]).title;
+  const first = (plannedToday[0] ?? dueToday[0] ?? dueTomorrow[0] ?? overdue[0]).title;
   notify(parts.join(', '), tr('Including “{task}”.', { task: first }));
+}
+
+// A notification when a planned time block starts (once per block).
+const announced = new Set<string>();
+function checkBlocks(now: number) {
+  const today = dayKey(now);
+  const d = new Date(now);
+  const nowMin = d.getHours() * 60 + d.getMinutes();
+  for (const t of db.tasks) {
+    if (t.column === 'done') continue;
+    for (const b of t.workBlocks ?? []) {
+      if (b.day !== today || !b.from) continue;
+      const [h, m] = b.from.split(':').map(Number);
+      const start = h * 60 + (m || 0);
+      const key = `${t.id}|${b.day}|${b.from}`;
+      // Fire within the first 2 minutes of the block, so a sleeping Mac doesn't announce it hours late.
+      if (nowMin >= start && nowMin < start + 2 && !announced.has(key)) {
+        announced.add(key);
+        notify(tr('Time for “{task}”', { task: t.title }), b.to ? tr('Planned {a}–{b}', { a: b.from, b: b.to }) : tr('Planned from {a}', { a: b.from }));
+      }
+    }
+  }
 }
 
 function syncTray(now: number) {
@@ -256,6 +280,7 @@ export function startClock() {
     tick++;
     if (tick % 15 === 0) checkIdle(now);
     if (tick % 60 === 1) checkDue(now);
+    if (tick % 20 === 2) checkBlocks(now);
   };
   step();
   setInterval(step, 1000);

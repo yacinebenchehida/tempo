@@ -6,6 +6,7 @@ A small, pretty app for Mac and Windows to organise tasks and track the time you
 - **Timers**: one click on ▶ starts timing a task. Stopwatch or Pomodoro (25 / 5 / 15 minutes, adjustable). Only one task is timed at a time; starting another switches over.
 - **Menu bar**: a dot in the project's colour and the running time sit in the Mac menu bar, with Pause / Stop / Open in its menu. Closing the window keeps the timer running there.
 - **Away detection**: if you leave the Mac while a timer runs, Tempo asks on your return whether to keep or remove that time.
+- **Work days**: pick the exact days you plan to work on a task (weekends and gaps included), optionally with a time like 14:00–16:00. They show as bands on the calendar, as blocks in the Week view next to the time you actually tracked, and in each day's "To work on" list with a ▶ to start. A notification tells you when a timed block starts.
 - **Carried over**: a task planned for an earlier week and still not finished shows how many weeks it has slipped.
 - **History**: every task you've ever had, finished or not, by project, with dates and time against estimate. Searchable, subtasks included.
 - **Calendar**: tasks and subtasks on their due dates (drag to reschedule), the time logged each day, and a day panel where you can add or correct time by hand.

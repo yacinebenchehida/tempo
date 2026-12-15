@@ -66,6 +66,19 @@ export function loadSample() {
   tasks[0].subtasks[4].due = d(3);
   tasks[0].subtasks[4].estimate = 90;
   tasks[0].subtasks[5].due = d(6);
+  // Planned work days, some with a time.
+  tasks[0].workBlocks = [
+    { day: d(-1), from: null, to: null },
+    { day: d(0), from: '14:00', to: '16:30' },
+    { day: d(1), from: '09:30', to: '12:00' },
+    { day: d(2), from: null, to: null },
+    { day: d(4), from: '14:00', to: '17:00' }
+  ];
+  tasks[2].workBlocks = [
+    { day: d(0), from: '10:00', to: '12:00' },
+    { day: d(1), from: '14:00', to: '15:30' }
+  ];
+  tasks[4].workBlocks = [{ day: d(3), from: null, to: null }, { day: d(5), from: null, to: null }];
 
   const budget = new Map(tasks.map((t) => [t.id, t.estimate * MIN * (t.column === 'done' ? 0.75 + rnd() * 0.6 : 0.3 + rnd() * 0.4)]));
   const entries: TimeEntry[] = [];

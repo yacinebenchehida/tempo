@@ -5,6 +5,7 @@
   import { COLUMNS, type Level } from '../lib/types';
   import { fmtDur, fmtTime, fmtDayShort, fmtDayLong, parseDay, uid } from '../lib/time';
   import SubtaskRow from './SubtaskRow.svelte';
+  import WorkDaysPicker from './WorkDaysPicker.svelte';
   import { tint } from '../lib/palette';
   import Icon from './Icon.svelte';
   import Mascot from './Mascot.svelte';
@@ -113,6 +114,11 @@
         </div>
       </div>
     </div>
+
+    <section>
+      <span class="eyebrow">{t('Work days')}</span>
+      <WorkDaysPicker {task} color={project?.color ?? '#8A909C'} />
+    </section>
 
     <section>
       <div class="sec-head"><span class="eyebrow">{t('Subtasks')}</span>{#if task.subtasks.length}<span class="muted small">{t('{a} of {b}', { a: task.subtasks.filter((s) => s.done).length, b: task.subtasks.length })}</span>{/if}</div>

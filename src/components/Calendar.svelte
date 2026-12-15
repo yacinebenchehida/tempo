@@ -1,15 +1,36 @@
 <script lang="ts">
-  import { db, ui, clock, projectById, activeProjects, createTask } from '../lib/store.svelte';
+  import { db, ui, clock, projectById, activeProjects, createTask, toggleWorkDay, plannedFor, taskTimeOnDay } from '../lib/store.svelte';
+  import { toggle } from '../lib/timer.svelte';
+  import type { Task, WorkBlock } from '../lib/types';
+  import WeekView from './WeekView.svelte';
   import { tint } from '../lib/palette';
-  import { addDays, addMonths, dayKey, fmtDayLong, fmtDur, fmtTime, overlap, startOfMonth, startOfWeek, months, weekHeader, DAY } from '../lib/time';
-  import { t, cap } from '../lib/i18n.svelte';
+  import { addDays, addMonths, dayKey, fmtDayLong, fmtDur, fmtTime, overlap, startOfMonth, startOfWeek, months, weekHeader, parseDay, DAY } from '../lib/time';
+  import { t, tp, cap } from '../lib/i18n.svelte';
   import Icon from './Icon.svelte';
   import Mascot from './Mascot.svelte';
 
   let offset = $state(0);
   let selected = $state(dayKey(Date.now()));
+  let view = $state<'month' | 'week'>('month');
 
   const month = $derived(addMonths(startOfMonth(clock.now), offset));
+  const weekStart = $derived(addDays(startOfWeek(clock.now), offset * 7));
+  const title = $derived.by(() => {
+    if (view === 'month') return `${cap(months()[month.getMonth()])} ${month.getFullYear()}`;
+    const e = addDays(weekStart, 6);
+    const same = weekStart.getMonth() === e.getMonth();
+    return `${weekStart.getDate()}${same ? '' : ' ' + months()[weekStart.getMonth()]} – ${e.getDate()} ${months()[e.getMonth()]} ${e.getFullYear()}`;
+  });
+  function setView(v: 'month' | 'week') {
+    if (v === view) return;
+    view = v;
+    // Land on the period that holds the selected day.
+    const sel = parseDay(selected);
+    offset =
+      v === 'week'
+        ? Math.round((startOfWeek(sel).getTime() - startOfWeek(clock.now).getTime()) / (7 * DAY))
+        : (sel.getFullYear() - new Date(clock.now).getFullYear()) * 12 + sel.getMonth() - new Date(clock.now).getMonth();
+  }
   const today = $derived(dayKey(clock.now));
   const projects = $derived(activeProjects());
   const visible = (pid: string) => {
@@ -33,6 +54,32 @@
     return m;
   });
 
+  // Planned work days, per day.
+  type WorkItem = { task: Task; block: WorkBlock; color: string; joinL: boolean; joinR: boolean };
+  const workIndex = $derived.by(() => {
+    const m = new Map<string, WorkItem[]>();
+    db.tasks.forEach((task) => {
+      if (!visible(task.projectId)) return;
+      const color = projectById(task.projectId)?.color ?? '#8A909C';
+      const set = new Set((task.workBlocks ?? []).map((b) => b.day));
+      for (const block of task.workBlocks ?? []) {
+        const d = parseDay(block.day);
+        const dow = (d.getDay() + 6) % 7; // 0 = Monday
+        const item = {
+          task, block, color,
+          // Consecutive days in the same week row join into one band.
+          joinL: dow > 0 && set.has(dayKey(addDays(d, -1))),
+          joinR: dow < 6 && set.has(dayKey(addDays(d, 1)))
+        };
+        (m.get(block.day) ?? m.set(block.day, []).get(block.day)!).push(item);
+      }
+    });
+    // Same order every day, so a task's band stays on the same line across days.
+    const order = new Map(db.tasks.map((tk, i) => [tk.id, i]));
+    for (const list of m.values()) list.sort((a, b) => order.get(a.task.id)! - order.get(b.task.id)!);
+    return m;
+  });
+
   const days = $derived.by(() => {
     const first = startOfWeek(month);
     const out = [];
@@ -49,7 +96,8 @@
       }
       const total = [...per.values()].reduce((a, b) => a + b, 0);
       const chips = dueIndex.get(key) ?? [];
-      out.push({ d, key, inMonth: d.getMonth() === month.getMonth(), total, per, chips });
+      const work = workIndex.get(key) ?? [];
+      out.push({ d, key, inMonth: d.getMonth() === month.getMonth(), total, per, chips, work });
     }
     // Drop a trailing week that belongs entirely to the next month.
     return out.slice(35).every((x) => !x.inMonth) ? out.slice(0, 35) : out;
@@ -65,7 +113,11 @@
       .filter((e) => visible(e.projectId) && overlap(e.start, e.end ?? clock.now, from, to) > 0)
       .sort((a, b) => a.start - b.start);
     const total = log.reduce((a, e) => a + overlap(e.start, e.end ?? clock.now, from, to), 0);
-    return { d, due, log, total };
+    const work = (workIndex.get(selected) ?? []).map((w) => {
+      const done = taskTimeOnDay(w.task.id, selected, clock.now);
+      return { ...w, done, planned: plannedFor(w.task, w.block), missed: selected < today && done === 0 && w.task.column !== 'done' };
+    });
+    return { d, due, log, total, work };
   });
 
   // Drag a chip to another day to move its due date.
@@ -80,6 +132,21 @@
     } else if (tk) tk.due = key;
     dragTask = null;
     overDay = null;
+  }
+
+  // Plan an existing task on the selected day.
+  let planning = $state(false);
+  let planTask = $state('');
+  const plannable = $derived(
+    db.tasks
+      .filter((tk) => tk.column !== 'done' && visible(tk.projectId) && !(tk.workBlocks ?? []).some((b) => b.day === selected))
+      .sort((a, b) => (projectById(a.projectId)?.name ?? '').localeCompare(projectById(b.projectId)?.name ?? '') || a.title.localeCompare(b.title))
+  );
+  function planIt() {
+    const tk = db.tasks.find((x) => x.id === planTask);
+    if (tk) toggleWorkDay(tk, selected);
+    planning = false;
+    planTask = '';
   }
 
   let adding = $state(false);
@@ -100,13 +167,17 @@
   <section class="main">
     <header>
       <div>
-        <span class="muted small">{t('Due dates and time logged')}</span>
-        <h1 class="display">{cap(months()[month.getMonth()])} {month.getFullYear()}</h1>
+        <span class="muted small">{t('Plans, due dates and time logged')}</span>
+        <h1 class="display">{title}</h1>
       </div>
       <div class="nav">
-        <button class="btn square" aria-label={t('Previous month')} onclick={() => offset--}><Icon name="left" /></button>
+        <div class="seg">
+          <button class:on={view === 'month'} onclick={() => setView('month')}>{t('Month')}</button>
+          <button class:on={view === 'week'} onclick={() => setView('week')}>{t('Week')}</button>
+        </div>
+        <button class="btn square" aria-label={t('Previous')} onclick={() => offset--}><Icon name="left" /></button>
         <button class="btn" onclick={() => { offset = 0; selected = today; }}>{t('Today')}</button>
-        <button class="btn square" aria-label={t('Next month')} onclick={() => offset++}><Icon name="right" /></button>
+        <button class="btn square" aria-label={t('Next')} onclick={() => offset++}><Icon name="right" /></button>
       </div>
     </header>
 
@@ -117,6 +188,10 @@
       {/each}
     </div>
 
+    {#if view === 'week'}
+      <div class="grid-wrap"><WeekView {weekStart} bind:selected {visible} /></div>
+      <p class="muted small">{t('Coloured blocks are the times you planned; the thin bars on the left of each day are the time you actually tracked. Untimed plans and due dates sit in the top row.')}</p>
+    {:else}
     <div class="grid-wrap">
       <div class="wk">{#each weekHeader() as w}<span>{w}</span>{/each}</div>
       <div class="grid">
@@ -140,7 +215,18 @@
               <span class="logged num">{day.total ? fmtDur(day.total) : ''}</span>
             </div>
             <div class="chips">
-              {#each day.chips.slice(0, 3) as task (task.id)}
+              {#each day.work.slice(0, 3) as w (w.task.id)}
+                <button
+                  class="w"
+                  class:jl={w.joinL}
+                  class:jr={w.joinR}
+                  class:past={day.key < today}
+                  style:background={w.color}
+                  onclick={(e) => { e.stopPropagation(); ui.openTaskId = w.task.id; }}
+                  title="{w.task.title}{w.block.from ? ` · ${w.block.from}–${w.block.to ?? ''}` : ''}"
+                >{#if w.block.from && !w.joinL}<span class="wt num">{w.block.from}</span>{/if}<span class="ct">{w.joinL && !w.block.from ? '' : w.task.title}</span></button>
+              {/each}
+              {#each day.chips.slice(0, Math.max(0, 3 - day.work.length)) as task (task.id)}
                 {@const p = projectById(task.projectId)}
                 <span
                   class="c"
@@ -156,7 +242,7 @@
                   <span class="cd" style:background={p?.color}></span><span class="ct">{task.subId ? '› ' : ''}{task.title}</span>
                 </span>
               {/each}
-              {#if day.chips.length > 3}<span class="more">{t('+{n} more', { n: day.chips.length - 3 })}</span>{/if}
+              {#if day.chips.length + day.work.length > 3}<span class="more">{t('+{n} more', { n: day.chips.length + day.work.length - 3 })}</span>{/if}
             </div>
             {#if day.total}
               <div class="bar">
@@ -169,13 +255,50 @@
         {/each}
       </div>
     </div>
-    <p class="muted small">{t('Chips are tasks due that day: drag one to another day to move it, double-click to open it. The thin bar shows the time you logged, split by project.')}</p>
+    <p class="muted small">{t('Solid bands are the days you planned to work on a task. Light chips are tasks due that day: drag one to another day to move it, double-click to open it. The thin bar shows the time you logged, split by project.')}</p>
+    {/if}
   </section>
 
   <aside class="panel">
     <div>
       <span class="muted small">{t(selected === today ? 'Today' : selected < today ? 'Past day' : 'Upcoming')}</span>
       <h2 class="display">{fmtDayLong(sel.d)}</h2>
+    </div>
+
+    <div class="block">
+      <div class="block-head"><span class="eyebrow">{t('To work on')}</span>
+        {#if plannable.length}<button class="btn small ghost" onclick={() => { planning = !planning; planTask = plannable[0]?.id ?? ''; }}><Icon name="plus" size={12} />{t('Plan a task')}</button>{/if}
+      </div>
+      {#if planning}
+        <div class="adder-row">
+          <select class="input" bind:value={planTask} aria-label={t('Task')}>
+            {#each plannable as tk (tk.id)}<option value={tk.id}>{projectById(tk.projectId)?.name} · {tk.title}</option>{/each}
+          </select>
+          <button class="btn primary small" onclick={planIt}>{t('Add')}</button>
+        </div>
+      {/if}
+      {#if !sel.work.length && !planning}<span class="muted small">{t('Nothing planned. Open a task and pick its work days, or use “Plan a task”.')}</span>{/if}
+      {#each sel.work as w (w.task.id)}
+        {@const p = projectById(w.task.projectId)}
+        {@const running = db.timer.taskId === w.task.id && db.timer.phase === 'work'}
+        <div class="plan" class:missed={w.missed} style:--c={w.color}>
+          <button class="plan-main" onclick={() => (ui.openTaskId = w.task.id)}>
+            {#if p}<Mascot kind={p.mascot} color={p.color} size={18} />{/if}
+            <span class="pt">
+              <span class="ptitle" class:done={w.task.column === 'done'}>{w.task.title}</span>
+              <span class="psub num">
+                {w.block.from ? `${w.block.from}–${w.block.to ?? ''}` : t('Any time')}
+                {#if w.planned || w.done}{' · '}{t('done {a} of {b}', { a: fmtDur(w.done), b: w.planned ? fmtDur(w.planned) : '—' })}{/if}
+                {#if w.missed}{' · '}<span class="miss">{t('missed')}</span>{/if}
+              </span>
+            </span>
+          </button>
+          {#if w.planned}<span class="pbar"><span style:width="{Math.min(100, (w.done / w.planned) * 100)}%"></span></span>{/if}
+          {#if w.task.column !== 'done'}
+            <button class="pplay" class:on={running} onclick={() => toggle(w.task.id, running ? undefined : null)} aria-label={t(running ? 'Pause timer' : 'Start timer')}><Icon name={running ? 'pause' : 'play'} size={11} /></button>
+          {/if}
+        </div>
+      {/each}
     </div>
 
     <div class="block">
@@ -254,6 +377,11 @@
   .cd { width: 6px; height: 6px; border-radius: 3px; flex: none; }
   .ct { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .c.done .ct { text-decoration: line-through; color: var(--ink-3); }
+  .w { position: relative; display: flex; align-items: center; gap: 4px; border: 0; padding: 3px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: #fff; text-align: left; min-width: 0; min-height: 19px; }
+  .w.jl { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -13px; padding-left: 19px; }
+  .w.jr { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -13px; }
+  .w.past { opacity: 0.55; }
+  .wt { font-weight: 500; opacity: 0.85; }
   .more { font-size: 11px; color: var(--ink-3); padding-left: 6px; }
   .bar { margin-top: auto; display: flex; gap: 2px; height: 4px; }
   .bar span { height: 4px; border-radius: 2px; min-width: 3px; }
@@ -270,6 +398,18 @@
   .es { width: 4px; height: 30px; border-radius: 2px; flex: none; }
   .ei { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .et { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plan { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 10px; border-radius: 10px; background: var(--sunken); border-left: 3px solid var(--c); flex-wrap: wrap; }
+  .plan.missed { opacity: 0.75; }
+  .plan-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; padding: 0; text-align: left; }
+  .pt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ptitle { font-size: 13px; font-weight: 600; }
+  .ptitle.done { text-decoration: line-through; color: var(--ink-3); }
+  .psub { font-size: 12px; color: var(--ink-2); }
+  .miss { color: #b42318; font-weight: 600; }
+  .pbar { order: 3; flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .pbar span { display: block; height: 4px; background: var(--c); }
+  .pplay { width: 30px; height: 30px; border-radius: 15px; border: 0; background: var(--surface); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .pplay.on { background: var(--c); color: #fff; }
   .add { margin-top: 4px; border: 1px dashed #c9ced6; background: transparent; border-radius: 10px; min-height: 40px; font-size: 13px; color: var(--ink-2); }
   .add:hover { background: var(--sunken); }
   .adder { display: flex; flex-direction: column; gap: 6px; }

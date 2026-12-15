@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Task } from '../lib/types';
   import { db, ui, clock, projectById, taskTime, moveTask, carriedWeeks } from '../lib/store.svelte';
+  import { dayKey } from '../lib/time';
   import { toggle, stop } from '../lib/timer.svelte';
   import { fmtDur, fmtDue } from '../lib/time';
   import Icon from './Icon.svelte';
@@ -19,6 +20,7 @@
   const due = $derived(task.due ? fmtDue(task.due, clock.now) : null);
   const over = $derived(task.estimate > 0 && spent > task.estimate * 60000);
   const carried = $derived(carriedWeeks(task, clock.now));
+  const todayBlock = $derived((task.workBlocks ?? []).find((b) => b.day === dayKey(clock.now)) ?? null);
   const currentSub = $derived(isCurrent && db.timer.subtaskId ? task.subtasks.find((s) => s.id === db.timer.subtaskId) : null);
   const nextSubDue = $derived(
     task.subtasks
@@ -52,6 +54,9 @@
     <div class="title">{task.title}</div>
     {#if currentSub}
       <div class="cursub"><Icon name={isRunning ? 'play' : 'pause'} size={9} /><span>{currentSub.title}</span></div>
+    {/if}
+    {#if todayBlock && !done}
+      <div class="today-plan"><Icon name="calendar" size={11} />{todayBlock.from ? t('Today {a}–{b}', { a: todayBlock.from, b: todayBlock.to ?? '' }) : t('Planned today')}</div>
     {/if}
     {#if carried && !done}
       <div class="carried" title={t('Planned for the week of {d}', { d: task.plannedWeek ?? '' })}>{tp(carried, 'Carried over · {n} week', 'Carried over · {n} weeks')}</div>
@@ -101,6 +106,7 @@
   .title { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
   .cursub { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--c); margin-top: -4px; }
   .cursub span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .today-plan { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #fff; background: var(--c); border-radius: 6px; padding: 2px 7px; margin-top: -3px; }
   .carried { align-self: flex-start; font-size: 11px; font-weight: 600; color: #8a1c12; background: #fdecea; border-radius: 6px; padding: 2px 7px; margin-top: -3px; }
   .sub-due { font-weight: 500; }
   .facts { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-3); flex-wrap: wrap; }

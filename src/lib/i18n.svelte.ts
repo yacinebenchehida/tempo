@@ -382,5 +382,37 @@ const FR: Record<string, string> = {
   'Mix name': 'Nom de l’ambiance',
   'Save this mix': 'Enregistrer cette ambiance',
   'Turn on a few sounds, set their volumes, then save the mix to find it again in one click.': 'Activez quelques sons, réglez leur volume, puis enregistrez l’ambiance pour la retrouver en un clic.',
-  'Start and stop the sounds with the task timer': 'Lancer et arrêter les sons avec le chrono des tâches'
+  'Start and stop the sounds with the task timer': 'Lancer et arrêter les sons avec le chrono des tâches',
+
+  // work days
+  'Work days': 'Jours de travail',
+  'Add a time': 'Ajouter un horaire',
+  'Remove the time': 'Retirer l’horaire',
+  'Remove this day': 'Retirer ce jour',
+  'Hide past days': 'Masquer les jours passés',
+  'Show {n} past day': 'Afficher {n} jour passé',
+  'Show {n} past days': 'Afficher {n} jours passés',
+  '{n} work day': '{n} jour de travail',
+  '{n} work days': '{n} jours de travail',
+  '{d} scheduled': '{d} planifiées',
+  'Clear all': 'Tout effacer',
+  'Click the days you plan to work on this task. You can then give each one a time, e.g. 14:00–16:00.': 'Cliquez les jours où vous prévoyez de travailler sur cette tâche. Vous pourrez ensuite donner un horaire à chacun, par ex. 14:00–16:00.',
+  'Today {a}–{b}': 'Aujourd’hui {a}–{b}',
+  'Planned today': 'Prévue aujourd’hui',
+  'Plans, due dates and time logged': 'Plans, échéances et temps suivi',
+  'To work on': 'Au programme',
+  'Plan a task': 'Planifier une tâche',
+  'Nothing planned. Open a task and pick its work days, or use “Plan a task”.': 'Rien de prévu. Ouvrez une tâche et choisissez ses jours de travail, ou utilisez « Planifier une tâche ».',
+  'Any time': 'Sans horaire',
+  'done {a} of {b}': '{a} faites sur {b}',
+  missed: 'manqué',
+  'Solid bands are the days you planned to work on a task. Light chips are tasks due that day: drag one to another day to move it, double-click to open it. The thin bar shows the time you logged, split by project.':
+    'Les bandes pleines sont les jours où vous avez prévu de travailler sur une tâche. Les pastilles claires sont les tâches à rendre ce jour-là : glissez-en une pour la déplacer, double-cliquez pour l’ouvrir. La fine barre montre le temps suivi, par projet.',
+  'Coloured blocks are the times you planned; the thin bars on the left of each day are the time you actually tracked. Untimed plans and due dates sit in the top row.':
+    'Les blocs colorés sont les horaires prévus ; les fines barres à gauche de chaque jour, le temps réellement suivi. Les plans sans horaire et les échéances sont dans la rangée du haut.',
+  '{n} task planned today': '{n} tâche prévue aujourd’hui',
+  '{n} tasks planned today': '{n} tâches prévues aujourd’hui',
+  'Time for “{task}”': 'C’est l’heure de « {task} »',
+  'Planned {a}–{b}': 'Prévu de {a} à {b}',
+  'Planned from {a}': 'Prévu à partir de {a}'
 };

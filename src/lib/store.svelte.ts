@@ -1,4 +1,4 @@
-import type { Column, Data, Level, Project, Task, TimeEntry } from './types';
+import type { Column, Data, Level, Project, Task, TimeEntry, WorkBlock } from './types';
 import { PALETTE, MASCOT_KEYS } from './palette';
 import { uid, dayKey, startOfWeek, parseDay, DAY } from './time';
 import { loadData, saveData } from './native';
@@ -60,6 +60,7 @@ function migrate(raw: any): Data {
   // Tasks from before "planned week" existed count as planned this week.
   const monday = thisMonday();
   for (const t of data.tasks) {
+    t.workBlocks ??= [];
     if (t.plannedWeek === undefined) t.plannedWeek = t.column === 'week' || t.column === 'doing' ? monday : null;
     for (const s of t.subtasks) {
       s.due ??= null;
@@ -181,6 +182,7 @@ export function createTask(projectId: string, column: Column, title: string, ext
     id: uid(),
     projectId,
     title: title.trim() || tr('Untitled task'),
+    workBlocks: [],
     column,
     priority: 2 as Level,
     difficulty: 2 as Level,
@@ -241,6 +243,49 @@ export function deleteTask(id: string) {
 }
 
 // ---------- time entries ----------
+
+/** Plan or unplan a work day for a task (one block per day). */
+export function toggleWorkDay(t: Task, day: string) {
+  const blocks = t.workBlocks ?? [];
+  t.workBlocks = blocks.some((b) => b.day === day)
+    ? blocks.filter((b) => b.day !== day)
+    : [...blocks, { day, from: null, to: null }].sort((x, y) => (x.day < y.day ? -1 : 1));
+}
+
+export const minutesOf = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + (m || 0);
+};
+
+/** Length of a timed block in ms, or 0 when it has no (valid) time range. */
+export function blockLength(b: WorkBlock): number {
+  if (!b.from || !b.to) return 0;
+  return Math.max(0, minutesOf(b.to) - minutesOf(b.from)) * 60000;
+}
+
+/** Planned time for one block (ms): its time range if it has one, otherwise
+ *  an even share of the estimate left after the timed blocks. */
+export function plannedFor(t: Task, b: WorkBlock): number {
+  const len = blockLength(b);
+  if (len) return len;
+  const blocks = t.workBlocks ?? [];
+  const untimed = blocks.filter((x) => !blockLength(x)).length;
+  const timed = blocks.reduce((a, x) => a + blockLength(x), 0);
+  if (!t.estimate || !untimed) return 0;
+  return Math.max(0, t.estimate * 60000 - timed) / untimed;
+}
+
+/** Time logged on a task during one calendar day. */
+export function taskTimeOnDay(taskId: string, day: string, now: number): number {
+  const from = parseDay(day).getTime();
+  const to = from + DAY;
+  let ms = 0;
+  for (const e of db.entries) {
+    if (e.taskId !== taskId) continue;
+    ms += Math.max(0, Math.min(e.end ?? now, to) - Math.max(e.start, from));
+  }
+  return ms;
+}
 
 export function subtaskTime(taskId: string, subtaskId: string, now: number): number {
   let ms = 0;
