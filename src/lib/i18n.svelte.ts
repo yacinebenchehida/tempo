@@ -43,7 +43,7 @@ const FR: Record<string, string> = {
   'Hide archived ({n})': 'Masquer les archivés ({n})',
 
   // timer
-  Stopwatch: 'Chronomètre',
+  Stopwatch: 'Chrono',
   Pomodoro: 'Pomodoro',
   'No timer running': 'Aucun chrono en cours',
   'Long break': 'Grande pause',
@@ -414,5 +414,18 @@ const FR: Record<string, string> = {
   '{n} tasks planned today': '{n} tâches prévues aujourd’hui',
   'Time for “{task}”': 'C’est l’heure de « {task} »',
   'Planned {a}–{b}': 'Prévu de {a} à {b}',
-  'Planned from {a}': 'Prévu à partir de {a}'
+  'Planned from {a}': 'Prévu à partir de {a}',
+
+  // countdown timer, about
+  Timer: 'Minuteur',
+  'Timer length': 'Durée du minuteur',
+  min: 'min',
+  'Timer · {d}': 'Minuteur · {d}',
+  'Paused · {d} timer': 'En pause · minuteur {d}',
+  'Time is up': 'Temps écoulé',
+  '{d} on “{task}”. The timer has stopped.': '{d} sur « {task} ». Le chrono s’est arrêté.',
+  About: 'À propos',
+  'Tempo {v}, built on {d} (code {sha}).': 'Tempo {v}, compilée le {d} (code {sha}).',
+  'The download page shows the same code number after “Built from”: if they match, you have the latest version.':
+    'La page de téléchargement affiche le même code après « Built from » : s’ils correspondent, vous avez la dernière version.'
 };

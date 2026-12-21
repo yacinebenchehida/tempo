@@ -1,8 +1,9 @@
 import { db, ui, clock, taskById, projectById, toast, planIfNeeded } from './store.svelte';
 import type { TimerMode } from './types';
-import { MIN, dayKey, addDays, fmtClock, startOfDay, uid } from './time';
+import { MIN, dayKey, addDays, fmtClock, startOfDay, uid, fmtDur } from './time';
 import { setTray, onTray, idleSeconds, notify, warmUpNotifications } from './native';
 import { t as tr, tp } from './i18n.svelte';
+import { chime } from './sound.svelte';
 
 export const running = () => db.entries.find((e) => e.end === null) ?? null;
 
@@ -25,6 +26,12 @@ export function timerView(now: number) {
     display = left;
     progress = 1 - left / len;
     label = tr(t.breakLength >= db.settings.pomodoroLong ? 'Long break' : 'Short break');
+  } else if (t.mode === 'countdown') {
+    const target = db.settings.countdownMinutes * MIN;
+    const done = t.pomoWorked + session;
+    display = Math.max(0, target - done);
+    progress = Math.min(1, done / target);
+    label = tr(t.phase === 'paused' ? 'Paused · {d} timer' : 'Timer · {d}', { d: fmtDur(target) });
   } else if (t.mode === 'pomodoro' && (t.phase === 'work' || t.phase === 'paused')) {
     const done = t.pomoWorked + session;
     display = Math.max(0, work - done);
@@ -67,7 +74,7 @@ export function start(taskId: string, subtaskId: string | null = null) {
   const t = db.timer;
   const cur = running();
   if (cur && cur.taskId === taskId && (cur.subtaskId ?? null) === subtaskId) return;
-  if (cur && t.mode === 'pomodoro') t.pomoWorked += now - cur.start;
+  if (cur && t.mode !== 'stopwatch') t.pomoWorked += now - cur.start;
   closeOpen(now);
   if (t.phase === 'break' || t.phase === 'idle') t.pomoWorked = 0;
   db.entries.push({ id: uid(), taskId, subtaskId, projectId: task.projectId, start: now, end: null, kind: t.mode });
@@ -85,7 +92,7 @@ export function start(taskId: string, subtaskId: string | null = null) {
 export function pause() {
   const now = Date.now();
   const cur = running();
-  if (cur && db.timer.mode === 'pomodoro') db.timer.pomoWorked += now - cur.start;
+  if (cur && db.timer.mode !== 'stopwatch') db.timer.pomoWorked += now - cur.start;
   closeOpen(now);
   if (db.timer.taskId) db.timer.phase = 'paused';
 }
@@ -138,6 +145,18 @@ let tick = 0;
 function checkPomodoro(now: number) {
   const t = db.timer;
   const s = db.settings;
+  if (t.mode === 'countdown' && t.phase === 'work') {
+    const cur = running();
+    const target = s.countdownMinutes * MIN;
+    if (t.pomoWorked + (cur ? now - cur.start : 0) >= target) {
+      closeOpen(now);
+      t.pomoWorked = 0;
+      t.phase = 'paused';
+      const task = taskById(t.taskId);
+      chime();
+      notify(tr('Time is up'), tr('{d} on “{task}”. The timer has stopped.', { d: fmtDur(target), task: task?.title ?? '' }));
+    }
+  }
   if (t.mode === 'pomodoro' && t.phase === 'work') {
     const cur = running();
     const done = t.pomoWorked + (cur ? now - cur.start : 0);

@@ -1,6 +1,6 @@
 export type Column = 'todo' | 'week' | 'doing' | 'done';
 export type Level = 1 | 2 | 3;
-export type TimerMode = 'stopwatch' | 'pomodoro';
+export type TimerMode = 'stopwatch' | 'pomodoro' | 'countdown';
 
 export interface Project {
   id: string;
@@ -54,7 +54,7 @@ export interface TimeEntry {
   projectId: string;
   start: number; // ms
   end: number | null; // null = running
-  kind: 'stopwatch' | 'pomodoro' | 'manual';
+  kind: 'stopwatch' | 'pomodoro' | 'countdown' | 'manual';
   sample?: boolean;
 }
 
@@ -66,6 +66,7 @@ export interface Settings {
   idleMinutes: number; // 0 = off
   dueReminders: boolean;
   hideDoneAfterDays: number;
+  countdownMinutes: number;
   language: 'auto' | 'en' | 'fr';
 }
 
@@ -74,7 +75,7 @@ export interface TimerState {
   phase: 'idle' | 'work' | 'paused' | 'break';
   taskId: string | null; // current or last task (for resume)
   subtaskId: string | null;
-  pomoWorked: number; // ms worked in the current focus block before the open entry
+  pomoWorked: number; // ms worked in the current focus block / countdown before the open entry
   pomoDone: number; // completed focus blocks in this cycle
   breakStart: number | null;
   breakLength: number; // minutes

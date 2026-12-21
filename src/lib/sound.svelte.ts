@@ -268,6 +268,33 @@ function sync() {
   }
 }
 
+/** A soft two-note bell, played straight to the speakers (not through the mixer). */
+export async function chime() {
+  try {
+    const c = ensureContext();
+    await c.resume();
+    const t0 = c.currentTime + 0.05;
+    [[880, 0], [1318.5, 0.18]].forEach(([f, d]) => {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + d);
+      g.gain.linearRampToValueAtTime(0.28, t0 + d + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 1.6);
+      o.connect(g).connect(c.destination);
+      o.start(t0 + d);
+      o.stop(t0 + d + 1.7);
+    });
+    if (!player.playing) {
+      if (suspendTimer) clearTimeout(suspendTimer);
+      suspendTimer = setTimeout(() => !player.playing && ctx?.suspend(), 2500);
+    }
+  } catch {
+    /* sound is a nicety */
+  }
+}
+
 export function anySelected() {
   return SOUNDS.some((s) => db.sound.on[s.id]);
 }

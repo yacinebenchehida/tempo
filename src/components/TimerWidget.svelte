@@ -12,12 +12,18 @@
   const color = $derived(tv.phase === 'break' ? '#1E9E8A' : tv.project?.color ?? '#AEB4BE');
   const bg = $derived(tv.phase === 'break' ? '#1E2A26' : tv.project ? tint(tv.project.color, 0.13) : 'var(--sunken)');
   const total = $derived(tv.task ? taskTime(tv.task.id, clock.now) : 0);
+  const PRESETS = [15, 30, 45, 60, 90];
+  const isPreset = $derived(PRESETS.includes(db.settings.countdownMinutes));
+  function setMinutes(v: number) {
+    if (v >= 1 && v <= 600) db.settings.countdownMinutes = Math.round(v);
+  }
 </script>
 
 <section class="timer" class:dark={tv.phase === 'break'} style:background={bg}>
   <div class="seg modes">
     <button class:on={db.timer.mode === 'stopwatch'} onclick={() => setMode('stopwatch')}>{t('Stopwatch')}</button>
     <button class:on={db.timer.mode === 'pomodoro'} onclick={() => setMode('pomodoro')}>Pomodoro</button>
+    <button class:on={db.timer.mode === 'countdown'} onclick={() => setMode('countdown')}>{t('Timer')}</button>
   </div>
   <div class="row">
     <svg width="72" height="72" viewBox="0 0 76 76" aria-hidden="true">
@@ -28,9 +34,25 @@
     </svg>
     <div class="read">
       <span class="label">{tv.label}</span>
-      <span class="clock display num">{tv.phase === 'idle' ? '00:00' : tv.clock}</span>
+      <span class="clock display num">{tv.phase === 'idle' && db.timer.mode !== 'countdown' ? '00:00' : tv.clock}</span>
     </div>
   </div>
+  {#if db.timer.mode === 'countdown' && tv.phase !== 'break'}
+    <div class="durations" role="group" aria-label={t('Timer length')}>
+      {#each PRESETS as m}
+        <button class:on={db.settings.countdownMinutes === m} onclick={() => setMinutes(m)}>{m}</button>
+      {/each}
+      <label class="custom" class:on={!isPreset}>
+        <input
+          type="number" min="1" max="600"
+          value={db.settings.countdownMinutes}
+          onchange={(e) => setMinutes(+(e.currentTarget as HTMLInputElement).value)}
+          aria-label={t('Minutes')}
+        />
+        <span>{t('min')}</span>
+      </label>
+    </div>
+  {/if}
   {#if tv.task}
     <button class="task" onclick={() => (ui.openTaskId = tv.task!.id)}>
       {#if tv.project}<Mascot kind={tv.project.mascot} color={tv.phase === 'break' ? '#8FD3C3' : tv.project.color} size={16} />{/if}
@@ -54,7 +76,13 @@
   .timer { margin-top: auto; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 11px; transition: background 0.8s ease; }
   .timer.dark { color: #fff; }
   .modes { width: 100%; border: 0; }
-  .modes button { flex: 1; }
+  .modes button { flex: 1; padding: 0 4px; font-size: 11.5px; }
+  .durations { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -2px; }
+  .durations button { flex: 1; min-width: 30px; min-height: 26px; border: 0; border-radius: 7px; background: rgba(255, 255, 255, 0.7); font-size: 11.5px; font-weight: 600; color: var(--ink-2); padding: 0; }
+  .durations button.on, .custom.on { background: var(--ink); color: #fff; }
+  .custom { flex-basis: 100%; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.7); font-size: 11.5px; color: var(--ink-2); }
+  .custom input { width: 52px; border: 0; background: transparent; font: inherit; font-weight: 700; color: inherit; outline: none; padding: 3px 0; }
+  .custom.on input { color: #fff; }
   .dark .modes { background: #2b3a34; }
   .dark .modes button { color: #c8d6d1; }
   .dark .modes button.on { background: #8fd3c3; color: #10201b; }

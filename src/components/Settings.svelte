@@ -4,12 +4,15 @@
   import { dataLocation, exportFile, notify, isApp } from '../lib/native';
   import { loadSample, hasSample, removeSample } from '../lib/sample';
   import Icon from './Icon.svelte';
+  import { fmtDayLong } from '../lib/time';
   import { t } from '../lib/i18n.svelte';
 
   let location = $state('');
   onMount(async () => (location = await dataLocation()));
 
   const s = db.settings;
+
+  const built = new Date(__BUILD_DATE__);
 
   async function backup() {
     const where = await exportFile(`tempo-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(db, null, 2));
@@ -62,6 +65,11 @@
         <button class="btn small" onclick={() => { loadSample(); toast(t('Sample projects added')); }}>{t('Add sample data to explore')}</button>
       {/if}
     </div>
+  </section>
+  <section class="card about">
+    <h2>{t('About')}</h2>
+    <p class="small">{t('Tempo {v}, built on {d} (code {sha}).', { v: __APP_VERSION__, d: fmtDayLong(built) + ' ' + built.getFullYear(), sha: __BUILD_SHA__ })}</p>
+    <p class="small muted">{t('The download page shows the same code number after “Built from”: if they match, you have the latest version.')}</p>
   </section>
 </div>
 

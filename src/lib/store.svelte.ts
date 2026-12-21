@@ -18,7 +18,8 @@ export function emptyData(): Data {
       idleMinutes: 10,
       dueReminders: true,
       language: 'auto',
-      hideDoneAfterDays: 14
+      hideDoneAfterDays: 14,
+      countdownMinutes: 45
     },
     timer: { mode: 'stopwatch', phase: 'idle', taskId: null, subtaskId: null, pomoWorked: 0, pomoDone: 0, breakStart: null, breakLength: 5 },
     meta: { lastDueReminder: null },
