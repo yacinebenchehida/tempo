@@ -427,5 +427,8 @@ const FR: Record<string, string> = {
   About: 'À propos',
   'Tempo {v}, built on {d} (code {sha}).': 'Tempo {v}, compilée le {d} (code {sha}).',
   'The download page shows the same code number after “Built from”: if they match, you have the latest version.':
-    'La page de téléchargement affiche le même code après « Built from » : s’ils correspondent, vous avez la dernière version.'
+    'La page de téléchargement affiche le même code après « Built from » : s’ils correspondent, vous avez la dernière version.',
+  'Saved: {day}, {a}–{b}': 'Enregistré : {day}, {a}–{b}',
+  Saved: 'Enregistré',
+  'Changes are saved automatically. Close the panel when you are done.': 'Les changements sont enregistrés automatiquement. Fermez le panneau quand vous avez fini.'
 };
